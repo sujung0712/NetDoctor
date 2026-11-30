@@ -6,3 +6,4 @@ export { CopyCodeBlock } from './CopyCodeBlock';
 export { EmptyState } from './EmptyState';
 export { Modal } from './Modal';
 export { SearchInput } from './SearchInput';
+export { getSeverityTone, getStatusTone } from './toneHelpers';
