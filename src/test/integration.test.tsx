@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import App from '../App';
-import { createIncidentRecord, loadIncidents } from '../storage';
+import { OBJECT_URL_REVOKE_DELAY_MS, createIncidentRecord, loadIncidents } from '../storage';
 import { STORAGE_KEYS } from '../types';
 
 function getSidebar(): HTMLElement {
@@ -286,7 +286,7 @@ describe('NetDoctor End-to-End UI Integration Flows', () => {
     expect(screen.getByText('아직 저장된 장애 이력이 없습니다.')).toBeInTheDocument();
   });
 
-  it('Flow E: generates Incident Report with all 6 required sections in Markdown & plain text, copies to clipboard, and excludes deferred feature-branch controls', async () => {
+  it('Flow E: generates Incident Report with all 6 required sections in Markdown & plain text, copies/downloads cleanly, and navigates to Diagnosis Comparison', async () => {
     const user = userEvent.setup();
     const writeTextSpy = vi.spyOn(navigator.clipboard, 'writeText').mockResolvedValue();
 
@@ -367,19 +367,24 @@ describe('NetDoctor End-to-End UI Integration Flows', () => {
       .mockImplementation(() => {});
 
     try {
+      vi.useFakeTimers({ shouldAdvanceTime: true });
       await user.click(mdDownloadButton);
       expect(createObjectUrlMock).toHaveBeenCalledTimes(1);
       expect(anchorClickSpy).toHaveBeenCalledTimes(1);
-      expect(revokeObjectUrlMock).toHaveBeenCalledWith('blob:netdoctor-flow-e');
+      expect(revokeObjectUrlMock).not.toHaveBeenCalled();
       expect(screen.getByText(/\.md" 파일 다운로드가 시작되었습니다\./)).toBeInTheDocument();
 
       await user.click(txtDownloadButton);
       expect(createObjectUrlMock).toHaveBeenCalledTimes(2);
       expect(anchorClickSpy).toHaveBeenCalledTimes(2);
-      expect(revokeObjectUrlMock).toHaveBeenCalledTimes(2);
       expect(screen.getByText(/\.txt" 파일 다운로드가 시작되었습니다\./)).toBeInTheDocument();
       expect(document.querySelector('a[download]')).toBeNull();
+
+      vi.advanceTimersByTime(OBJECT_URL_REVOKE_DELAY_MS);
+      expect(revokeObjectUrlMock).toHaveBeenCalledTimes(2);
+      expect(revokeObjectUrlMock).toHaveBeenCalledWith('blob:netdoctor-flow-e');
     } finally {
+      vi.useRealTimers();
       if (originalCreateObjectUrl) {
         Object.defineProperty(URL, 'createObjectURL', originalCreateObjectUrl);
       } else {
@@ -393,12 +398,11 @@ describe('NetDoctor End-to-End UI Integration Flows', () => {
       anchorClickSpy.mockRestore();
     }
 
-    // Verify deferred advanced diagnosis comparison remains excluded on this branch
-    expect(
-      screen.queryByRole('button', { name: /진단 비교|결과 비교|비교하기/i })
-    ).not.toBeInTheDocument();
-    expect(
-      screen.getByText(/feature\/diagnosis-comparison/)
-    ).toBeInTheDocument();
+    // Verify feature/diagnosis-comparison is now implemented and accessible via Sidebar
+    expect(screen.queryByText(/feature\/diagnosis-comparison/)).not.toBeInTheDocument();
+    const comparisonNavBtn = within(getSidebar()).getByRole('button', { name: /진단 비교/ });
+    expect(comparisonNavBtn).toBeInTheDocument();
+    await user.click(comparisonNavBtn);
+    expect(screen.getByRole('heading', { name: '진단 기록 비교' })).toBeInTheDocument();
   });
 });

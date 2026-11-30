@@ -4,14 +4,20 @@ import userEvent from '@testing-library/user-event';
 import App from '../App';
 import { ReportPage } from '../features/report/ReportPage';
 import {
+  OBJECT_URL_REVOKE_DELAY_MS,
   REPORT_MIME_TYPES,
   buildSafeReportFilename,
   createIncidentRecord,
   createReportBlob,
   downloadIncidentReport,
   downloadReportContent,
+  formatReportTimestamp,
 } from '../storage';
 import type { IncidentRecord } from '../types';
+
+function expectedLocalDateStamp(iso: string): string {
+  return formatReportTimestamp(iso).slice(0, 10).replace(/-/g, '');
+}
 
 function readBlobAsArrayBuffer(blob: Blob): Promise<ArrayBuffer> {
   return new Promise((resolve, reject) => {
@@ -105,6 +111,7 @@ function getSidebar(): HTMLElement {
 
 describe('Report Download (feature/report-download)', () => {
   afterEach(() => {
+    vi.useRealTimers();
     while (activeUrlRestorers.length > 0) {
       const restore = activeUrlRestorers.pop();
       restore?.();
@@ -113,22 +120,24 @@ describe('Report Download (feature/report-download)', () => {
   });
 
   describe('Unit tests: buildSafeReportFilename', () => {
-    it('preserves Korean titles and appends .md or .txt with deterministic UTC date stamp', () => {
+    it('preserves Korean titles and appends .md or .txt with deterministic local date stamp', () => {
       const incident = {
         title: '사내 위키 접속 불가',
         faultType: 'DNS_ERROR' as const,
         occurredAt: '2026-11-26T03:15:00.000Z',
       };
+      const stamp = expectedLocalDateStamp(incident.occurredAt);
 
       expect(buildSafeReportFilename(incident, 'markdown')).toBe(
-        'netdoctor-report-사내-위키-접속-불가-20261126.md'
+        `netdoctor-report-사내-위키-접속-불가-${stamp}.md`
       );
       expect(buildSafeReportFilename(incident, 'text')).toBe(
-        'netdoctor-report-사내-위키-접속-불가-20261126.txt'
+        `netdoctor-report-사내-위키-접속-불가-${stamp}.txt`
       );
     });
 
     it('strips path traversal, Windows illegal characters, control characters, and HTML tags', () => {
+      const stamp = expectedLocalDateStamp('2026-11-26T00:00:00.000Z');
       const traversalFilename = buildSafeReportFilename(
         {
           title: '../../etc/passwd',
@@ -137,7 +146,7 @@ describe('Report Download (feature/report-download)', () => {
         },
         'markdown'
       );
-      expect(traversalFilename).toBe('netdoctor-report-etc-passwd-20261126.md');
+      expect(traversalFilename).toBe(`netdoctor-report-etc-passwd-${stamp}.md`);
       expect(traversalFilename).not.toContain('..');
       expect(traversalFilename).not.toMatch(/[/\\]/);
 
@@ -149,7 +158,7 @@ describe('Report Download (feature/report-download)', () => {
         },
         'text'
       );
-      expect(illegalCharsFilename).toMatch(/^netdoctor-report-.*-20261126\.txt$/);
+      expect(illegalCharsFilename).toMatch(new RegExp(`^netdoctor-report-.*-${stamp}\\.txt$`));
       expect(illegalCharsFilename).not.toMatch(/[<>:"/\\|?*]/);
       for (let i = 0; i < illegalCharsFilename.length; i += 1) {
         const code = illegalCharsFilename.charCodeAt(i);
@@ -165,12 +174,13 @@ describe('Report Download (feature/report-download)', () => {
         },
         'markdown'
       );
-      expect(xssTitleFilename).toBe('netdoctor-report-alert-1-사내망-점검-20261126.md');
+      expect(xssTitleFilename).toBe(`netdoctor-report-alert-1-사내망-점검-${stamp}.md`);
       expect(xssTitleFilename).not.toContain('<script>');
       expect(xssTitleFilename).not.toMatch(/[<>/"']/);
     });
 
     it('guards Windows reserved device names (CON, NUL, COM1, LPT1) in both builder and direct download', () => {
+      const stamp = expectedLocalDateStamp('2026-11-26T00:00:00.000Z');
       for (const reserved of ['CON', 'con', 'NUL', 'COM1', 'PRN', 'AUX', 'LPT1']) {
         const built = buildSafeReportFilename(
           {
@@ -180,10 +190,11 @@ describe('Report Download (feature/report-download)', () => {
           },
           'markdown'
         );
-        expect(built).toBe(`netdoctor-report-file-${reserved}-20261126.md`);
+        expect(built).toBe(`netdoctor-report-file-${reserved}-${stamp}.md`);
       }
 
-      // Direct downloadReportContent filename guard
+      // Direct downloadReportContent filename guard (deferred Object URL revocation)
+      vi.useFakeTimers();
       const { createObjectURL, revokeObjectURL } = stubObjectUrlApi(
         () => 'blob:netdoctor-reserved'
       );
@@ -196,10 +207,15 @@ describe('Report Download (feature/report-download)', () => {
       expect(result.filename).toBe('netdoctor-CON.txt');
       expect(createObjectURL).toHaveBeenCalledTimes(1);
       expect(clickSpy).toHaveBeenCalledTimes(1);
+      expect(revokeObjectURL).not.toHaveBeenCalled();
+
+      vi.advanceTimersByTime(OBJECT_URL_REVOKE_DELAY_MS);
+      expect(revokeObjectURL).toHaveBeenCalledTimes(1);
       expect(revokeObjectURL).toHaveBeenCalledWith('blob:netdoctor-reserved');
     });
 
     it('clamps overly long titles and falls back cleanly for symbol-only titles', () => {
+      const stamp = expectedLocalDateStamp('2026-11-26T00:00:00.000Z');
       const longTitle = '네트워크장애보고서제목매우길게작성된테스트케이스'.repeat(6);
       const clamped = buildSafeReportFilename(
         {
@@ -209,7 +225,7 @@ describe('Report Download (feature/report-download)', () => {
         },
         'markdown'
       );
-      const slugMatch = clamped.match(/^netdoctor-report-(.+)-20261126\.md$/);
+      const slugMatch = clamped.match(new RegExp(`^netdoctor-report-(.+)-${stamp}\\.md$`));
       expect(slugMatch).not.toBeNull();
       expect(slugMatch?.[1].length).toBeLessThanOrEqual(50);
 
@@ -221,7 +237,7 @@ describe('Report Download (feature/report-download)', () => {
         },
         'text'
       );
-      expect(symbolOnlyWithFault).toBe('netdoctor-report-vpn-failure-20261126.txt');
+      expect(symbolOnlyWithFault).toBe(`netdoctor-report-vpn-failure-${stamp}.txt`);
 
       const symbolOnlyNoFault = buildSafeReportFilename(
         {
@@ -231,7 +247,7 @@ describe('Report Download (feature/report-download)', () => {
         },
         'markdown'
       );
-      expect(symbolOnlyNoFault).toBe('netdoctor-report-incident-20261126.md');
+      expect(symbolOnlyNoFault).toBe(`netdoctor-report-incident-${stamp}.md`);
     });
   });
 
@@ -293,7 +309,8 @@ describe('Report Download (feature/report-download)', () => {
       expect(createObjectURL).not.toHaveBeenCalled();
     });
 
-    it('creates Object URL, clicks hidden download anchor, removes anchor from DOM, and revokes Object URL', () => {
+    it('creates Object URL, clicks hidden download anchor, removes anchor from DOM, and revokes Object URL after delay', () => {
+      vi.useFakeTimers();
       const fakeUrl = 'blob:http://localhost/netdoctor-normal-1';
       let capturedBlob: Blob | null = null;
       let clickedAnchorDownload = '';
@@ -331,6 +348,9 @@ describe('Report Download (feature/report-download)', () => {
       expect(clickedAnchorHref).toBe(fakeUrl);
       expect(clickedAnchorRel).toBe('noopener noreferrer');
       expect(document.querySelector('a[download]')).toBeNull();
+      expect(revokeObjectURL).not.toHaveBeenCalled();
+
+      vi.advanceTimersByTime(OBJECT_URL_REVOKE_DELAY_MS);
       expect(revokeObjectURL).toHaveBeenCalledTimes(1);
       expect(revokeObjectURL).toHaveBeenCalledWith(fakeUrl);
     });
@@ -420,6 +440,7 @@ describe('Report Download (feature/report-download)', () => {
 
   describe('UI integration tests: ReportPage & App', () => {
     it('downloads Markdown .md report via ".md 다운로드", shows aria-live filename feedback, and preserves "보고서 복사"', async () => {
+      vi.useFakeTimers({ shouldAdvanceTime: true });
       const user = userEvent.setup();
       const capturedBlobs: Blob[] = [];
       const clickedDownloads: string[] = [];
@@ -449,6 +470,7 @@ describe('Report Download (feature/report-download)', () => {
         resolvedAt: '2026-11-26T01:30:00.000Z',
       });
       expect(created).not.toBeNull();
+      const expectedFilename = `netdoctor-report-사내-위키-접속-불가-${expectedLocalDateStamp('2026-11-26T01:00:00.000Z')}.md`;
 
       render(<App />);
       await user.click(within(getSidebar()).getByRole('button', { name: /장애 보고서/ }));
@@ -457,8 +479,10 @@ describe('Report Download (feature/report-download)', () => {
       await user.click(mdDownloadBtn);
 
       expect(createObjectURL).toHaveBeenCalledTimes(1);
+      expect(revokeObjectURL).not.toHaveBeenCalled();
+      vi.advanceTimersByTime(OBJECT_URL_REVOKE_DELAY_MS);
       expect(revokeObjectURL).toHaveBeenCalledWith('blob:netdoctor-ui-md');
-      expect(clickedDownloads).toEqual(['netdoctor-report-사내-위키-접속-불가-20261126.md']);
+      expect(clickedDownloads).toEqual([expectedFilename]);
       expect(capturedBlobs[0].type).toBe(REPORT_MIME_TYPES.markdown);
 
       const mdBlobText = await readBlobText(capturedBlobs[0], false);
@@ -469,7 +493,7 @@ describe('Report Download (feature/report-download)', () => {
       const liveRegion = document.querySelector('[aria-live="polite"]');
       expect(liveRegion).not.toBeNull();
       expect(liveRegion).toHaveTextContent(
-        '"netdoctor-report-사내-위키-접속-불가-20261126.md" 파일 다운로드가 시작되었습니다.'
+        `"${expectedFilename}" 파일 다운로드가 시작되었습니다.`
       );
 
       // Existing clipboard copy button still works seamlessly
@@ -480,6 +504,7 @@ describe('Report Download (feature/report-download)', () => {
     });
 
     it('downloads plain text .txt report via ".txt 다운로드" containing [1. 장애 유형]..[6. 해결 상태]', async () => {
+      vi.useFakeTimers({ shouldAdvanceTime: true });
       const user = userEvent.setup();
       const capturedBlobs: Blob[] = [];
       const clickedDownloads: string[] = [];
@@ -495,6 +520,7 @@ describe('Report Download (feature/report-download)', () => {
       });
 
       const incident = buildSampleIncident();
+      const expectedFilename = `netdoctor-report-사내-위키-접속-불가-${expectedLocalDateStamp(incident.occurredAt)}.txt`;
       render(
         <ReportPage incidents={[incident]} initialIncidentId={incident.id} onOpenHistory={vi.fn()} />
       );
@@ -502,7 +528,9 @@ describe('Report Download (feature/report-download)', () => {
       // Preview starts in Markdown mode, yet clicking ".txt 다운로드" must produce plain-text .txt content
       await user.click(screen.getByRole('button', { name: '.txt 다운로드' }));
 
-      expect(clickedDownloads).toEqual(['netdoctor-report-사내-위키-접속-불가-20261126.txt']);
+      expect(clickedDownloads).toEqual([expectedFilename]);
+      expect(revokeObjectURL).not.toHaveBeenCalled();
+      vi.advanceTimersByTime(OBJECT_URL_REVOKE_DELAY_MS);
       expect(revokeObjectURL).toHaveBeenCalledWith('blob:netdoctor-ui-txt');
       expect(capturedBlobs).toHaveLength(1);
       expect(capturedBlobs[0].type).toBe(REPORT_MIME_TYPES.text);
@@ -518,7 +546,7 @@ describe('Report Download (feature/report-download)', () => {
 
       const liveRegion = document.querySelector('[aria-live="polite"]');
       expect(liveRegion).toHaveTextContent(
-        '"netdoctor-report-사내-위키-접속-불가-20261126.txt" 파일 다운로드가 시작되었습니다.'
+        `"${expectedFilename}" 파일 다운로드가 시작되었습니다.`
       );
     });
 
