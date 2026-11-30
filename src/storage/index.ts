@@ -5,6 +5,7 @@ export {
   isValidIsoTimestamp,
   neutralizeUnsafeMarkup,
   sanitizeText,
+  validateDiagnosisResult,
   validateIncidentRecord,
 } from './sanitizer';
 
@@ -29,6 +30,7 @@ export {
 } from './reportGenerator';
 
 export {
+  OBJECT_URL_REVOKE_DELAY_MS,
   REPORT_FILE_EXTENSIONS,
   REPORT_MIME_TYPES,
   buildSafeReportFilename,
