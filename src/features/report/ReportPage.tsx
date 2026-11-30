@@ -9,7 +9,15 @@ import {
   ListChecks,
   ShieldCheck,
 } from 'lucide-react';
-import { AlertBanner, Badge, Button, Card, EmptyState } from '../../components';
+import {
+  AlertBanner,
+  Badge,
+  Button,
+  Card,
+  EmptyState,
+  getSeverityTone,
+  getStatusTone,
+} from '../../components';
 import {
   computeResolutionMinutes,
   downloadIncidentReport,
@@ -21,35 +29,8 @@ import {
   FAULT_TYPE_LABELS,
   INCIDENT_STATUS_LABELS,
   SEVERITY_LABELS,
-  type ComponentTone,
-  type IncidentStatus,
   type ReportPageProps,
-  type Severity,
 } from '../../types';
-
-function getStatusTone(status: IncidentStatus): ComponentTone {
-  switch (status) {
-    case 'resolved':
-      return 'success';
-    case 'in_progress':
-      return 'cyan';
-    case 'open':
-      return 'warning';
-  }
-}
-
-function getSeverityTone(severity: Severity): ComponentTone {
-  switch (severity) {
-    case 'critical':
-      return 'danger';
-    case 'high':
-      return 'warning';
-    case 'medium':
-      return 'cyan';
-    case 'low':
-      return 'neutral';
-  }
-}
 
 type DownloadFeedback =
   | { status: 'idle' }
@@ -103,12 +84,8 @@ export function ReportPage({ incidents, initialIncidentId, onOpenHistory }: Repo
   useEffect(() => {
     if (initialIncidentId && incidents.some((item) => item.id === initialIncidentId)) {
       setSelectedId(initialIncidentId);
-      clearCopyTimer();
-      clearDownloadTimer();
-      setCopyStatus('idle');
-      setDownloadFeedback({ status: 'idle' });
     }
-  }, [initialIncidentId, incidents, clearCopyTimer, clearDownloadTimer]);
+  }, [initialIncidentId, incidents]);
 
   useEffect(() => {
     if (incidents.length === 0) {
@@ -276,11 +253,11 @@ export function ReportPage({ incidents, initialIncidentId, onOpenHistory }: Repo
         </Button>
       </div>
 
-      {/* Scope / Git Branch Roadmap Note (Section 10) */}
+      {/* Safe Report Export Notice */}
       <AlertBanner
         tone="cyan"
-        title="보고서 내보내기 및 확장 로드맵 안내"
-        description="현재 버전에서는 보고서 미리보기, 클립보드 복사, Markdown(.md) 및 일반 텍스트(.txt) 파일 다운로드 기능을 제공합니다. 고급 진단 결과 비교(feature/diagnosis-comparison) 기능은 추후 별도 feature 브랜치에서 추가 예정입니다."
+        title="안전한 장애 보고서 내보내기 안내"
+        description="Markdown(.md) 및 일반 텍스트(.txt) 보고서 미리보기·클립보드 복사·파일 다운로드를 지원합니다. 모든 출력은 안전한 텍스트로 렌더링되며, 비밀번호·API 키 등 민감 정보 패턴은 저장 단계에서 자동 차단됩니다."
       />
 
       {/* Selector & Format Controls */}
@@ -293,13 +270,7 @@ export function ReportPage({ incidents, initialIncidentId, onOpenHistory }: Repo
             <select
               id="report-incident-select"
               value={selectedIncident.id}
-              onChange={(e) => {
-                setSelectedId(e.target.value);
-                clearCopyTimer();
-                clearDownloadTimer();
-                setCopyStatus('idle');
-                setDownloadFeedback({ status: 'idle' });
-              }}
+              onChange={(e) => setSelectedId(e.target.value)}
               className="w-full rounded-lg border border-navy-700 bg-navy-900 px-3 py-2.5 text-sm text-slate-100 focus:border-cyanbrand-400 focus:outline-none"
             >
               {incidents.map((incident) => (

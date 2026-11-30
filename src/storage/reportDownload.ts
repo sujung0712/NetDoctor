@@ -6,6 +6,8 @@ const MAX_SLUG_LENGTH = 50;
 const MAX_FILENAME_BASE_LENGTH = 90;
 const WINDOWS_RESERVED_NAME_PATTERN = /^(con|prn|aux|nul|com[1-9]|lpt[1-9])$/i;
 
+export const OBJECT_URL_REVOKE_DELAY_MS = 1000;
+
 export const REPORT_MIME_TYPES: Record<ReportFormat, string> = {
   markdown: 'text/markdown;charset=utf-8',
   text: 'text/plain;charset=utf-8',
@@ -51,9 +53,9 @@ function sanitizeSlugSegment(raw: string, maxLength: number): string {
 function extractDateStamp(iso?: string): string {
   const parsed = typeof iso === 'string' && iso.trim().length > 0 ? Date.parse(iso) : Number.NaN;
   const date = Number.isFinite(parsed) ? new Date(parsed) : new Date();
-  const year = date.getUTCFullYear();
-  const month = String(date.getUTCMonth() + 1).padStart(2, '0');
-  const day = String(date.getUTCDate()).padStart(2, '0');
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const day = String(date.getDate()).padStart(2, '0');
   return `${year}${month}${day}`;
 }
 
@@ -126,7 +128,8 @@ export function createReportBlob(content: string, format: ReportFormat): Blob | 
 
 /**
  * Triggers a client-side file download for report content using Blob + Object URL.
- * Always cleans up the temporary anchor element and revokes the Object URL.
+ * Always cleans up the temporary anchor element immediately; revokes the Object URL
+ * asynchronously after OBJECT_URL_REVOKE_DELAY_MS on success, or immediately on error.
  */
 export function downloadReportContent(
   content: string,
@@ -178,12 +181,30 @@ export function downloadReportContent(
     document.body.appendChild(anchor);
     anchor.click();
 
+    if (typeof URL.revokeObjectURL === 'function') {
+      const urlToRevoke = objectUrl;
+      setTimeout(() => {
+        try {
+          URL.revokeObjectURL(urlToRevoke);
+        } catch {
+          // Ignore Object URL cleanup errors
+        }
+      }, OBJECT_URL_REVOKE_DELAY_MS);
+    }
+
     return {
       ok: true,
       filename: safeFilename,
       byteLength: blob.size,
     };
   } catch (err) {
+    if (objectUrl !== null && typeof URL.revokeObjectURL === 'function') {
+      try {
+        URL.revokeObjectURL(objectUrl);
+      } catch {
+        // Ignore Object URL cleanup errors
+      }
+    }
     const detail = err instanceof Error && err.message ? ` (${err.message})` : '';
     return {
       ok: false,
@@ -199,13 +220,6 @@ export function downloadReportContent(
         }
       } catch {
         // Ignore DOM cleanup errors
-      }
-    }
-    if (objectUrl !== null && typeof URL.revokeObjectURL === 'function') {
-      try {
-        URL.revokeObjectURL(objectUrl);
-      } catch {
-        // Ignore Object URL cleanup errors
       }
     }
   }

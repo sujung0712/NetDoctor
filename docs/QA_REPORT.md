@@ -1,9 +1,9 @@
 # NetDoctor QA 검증 보고서 (QA Report)
 
-- **작성 일시**: 2026-11-26
-- **대상 프로젝트**: NetDoctor (`netdoctor@0.1.0`, `feature/report-download`)
+- **작성 일시**: 2026-11-26 (최종 갱신: `feature/diagnosis-comparison` 통합 검증 완료)
+- **대상 프로젝트**: NetDoctor (`netdoctor@0.1.0`, `feature/diagnosis-comparison`)
 - **검증 담당**: QA Agent
-- **최종 판정**: **PASS (자동화 단위·정확성·통합·보안·저장실패·보고서다운로드 테스트 72/72 통과, Lint·TypeScript·프로덕션 빌드 0 오류)**
+- **최종 판정**: **PASS (자동화 단위·정확성·통합·보안·저장실패·보고서다운로드·진단비교 테스트 85/85 통과, Lint·TypeScript·프로덕션 빌드 0 오류, 500 kB 번들 경고 0건)**
 
 ---
 
@@ -111,8 +111,8 @@
 
 베이스 버전은 핵심 기능에 집중하고 확장 기능은 별도 feature 브랜치로 분리하는 정책을 코드 및 통합 테스트(Flow E)로 검증하였습니다.
 
-- **장애 보고서 파일 다운로드 (`feature/report-download`)**: **본 브랜치(`feature/report-download`)에서 구현 및 검증 완료**. 보고서 미리보기·클립보드 복사 기존 기능을 보존하면서 Markdown(`.md`) 및 일반 텍스트(`.txt`) 클라이언트 파일 다운로드 기능, 안전한 파일명 생성, UTF-8 BOM Blob 생성, Object URL 해제 및 타이머 정리까지 15건의 전용 테스트 및 Flow E 회귀 테스트로 검증함.
-- **고급 진단 결과 비교 (`feature/diagnosis-comparison`)**: **여전히 연기(Deferred) 상태 유지**. 본 브랜치에도 진단 결과 비교 UI/컨트롤(`진단 비교`·`결과 비교`·`비교하기`)이 조기 구현되지 않았으며, 보고서 페이지 상단 로드맵 배너를 통해 추후 별도 feature 브랜치 예정 사항으로만 안내됨을 확인.
+- **장애 보고서 파일 다운로드 (`feature/report-download`)**: **구현 및 검증 완료**. 보고서 미리보기·클립보드 복사 기존 기능을 보존하면서 Markdown(`.md`) 및 일반 텍스트(`.txt`) 클라이언트 파일 다운로드 기능, 안전한 파일명 생성(로컬 날짜 일치), UTF-8 BOM Blob 생성, Object URL 지연 해제(`OBJECT_URL_REVOKE_DELAY_MS = 1000`ms, 오류 시 즉시 해제) 및 타이머 정리까지 15건의 전용 테스트 및 Flow E 회귀 테스트로 검증함.
+- **고급 진단 결과 비교 (`feature/diagnosis-comparison`)**: **본 브랜치(`feature/diagnosis-comparison`)에서 구현 및 검증 완료 (전체 계획 기능 100% 완료)**. 동일 유형/이종 유형 좌우 대조, 이종 유형 점수 직접 우열·확률 비교 금지 고지, 중복 선택 차단, 비교 가능 기록 부족 안내, `비교 초기화`·`좌우 전환`·`최근 2건 자동 선택`·개별 `보고서 보기` 이동, `validateDiagnosisResult` 심층 스키마 검증 및 XSS 방어까지 13건의 전용 테스트와 Flow E 회귀 테스트로 검증함.
 
 ---
 
@@ -247,3 +247,66 @@
 - [x] **UI 통합 및 접근성 (`ReportPage` / `<App />`)**: `.md 다운로드`·`.txt 다운로드` 동작, `aria-live="polite"` 파일명 알림, 기존 `보고서 복사` 보존, `URL.createObjectURL` 예외 시 `role="alert"` danger `AlertBanner` 표시 및 복구 확인.
 - [x] **언마운트 타이머 누수 방지 (PR #1 Minor #4)**: `보고서 복사`(3,000ms) 및 `.md 다운로드`(3,500ms) 트리거 후 `<ReportPage />` 언마운트 시 `window.clearTimeout`이 두 타이머 ID 모두에 정확히 호출됨을 확인.
 - [x] **결함 발견 여부**: 구현 결함 **0건** (Agent A/B 코드 수정 불필요).
+
+---
+
+## 10. `feature/diagnosis-comparison` 최종 통합 및 품질 강화 QA 검증
+
+- **검증 일시**: 2026-11-30
+- **대상 브랜치**: `feature/diagnosis-comparison`
+- **실행 환경**: Windows, Node.js `v24.22.2`, npm `11.19.1`
+- **신규/수정 QA 파일**:
+  - `src/test/diagnosis-comparison.test.tsx` *(신규, 13건: 동일/이종 장애 유형 비교 정확도, 중복 선택 차단, 데이터 부족 안내, UI 제어·보고서 이동, `validateDiagnosisResult` 심층 검증 및 손상 LocalStorage 복원력, Object URL 지연/즉시 해제, 로컬 날짜 파일명 일관성, ComparisonPage XSS 방어)*
+  - `src/test/report-download.test.tsx` *(기존 15건 유지 — Agent C 개선 사항 반영: `OBJECT_URL_REVOKE_DELAY_MS = 1000` 지연 해제 타이머 검증 및 로컬 날짜 스탬프 정렬)*
+  - `src/test/integration.test.tsx` *(기존 5건 유지 — Flow E 갱신: 지연 Object URL 해제 검증 및 `feature/diagnosis-comparison` 완료에 따른 사이드바 `진단 비교` 이동 검증)*
+
+### 10.1 최종 QA 게이트 실행 결과
+
+| 검증 명령어 | 결과 | 상세 출력 |
+| :--- | :---: | :--- |
+| `npm run test` | **PASS** | **7개 테스트 파일 / 85/85 테스트 통과** (`15.26s`) — 기존 72건 전체 유지 + 신규 `src/test/diagnosis-comparison.test.tsx` 13건 통과 |
+| `npm run lint` | **PASS** | 오류 `0건`, 경고 `0건` (종료 코드 `0`) |
+| `npx tsc --noEmit -p tsconfig.app.json` | **PASS** | 타입 오류 `0건` (종료 코드 `0`) |
+| `npm run build` | **PASS** | `tsc -b && vite build` 성공 (`2216 modules transformed`, `8.61s`, **500 kB 청크 초과 경고 0건**) |
+
+### 10.2 테스트 파일별 상세 결과 (`npm run test` — 85/85 PASS)
+
+| 테스트 파일 | 케이스 수 | 결과 | 소요 시간 |
+| :--- | :---: | :---: | :---: |
+| `src/engine/engine.test.ts` | 17 | PASS | 46ms |
+| `src/test/diagnosis-accuracy.test.ts` | 17 | PASS | 85ms |
+| `src/test/report-download.test.tsx` *(지연 해제·로컬 날짜 반영)* | 15 | PASS | 1,256ms |
+| `src/test/diagnosis-comparison.test.tsx` *(신규)* | 13 | PASS | 2,435ms |
+| `src/test/storage-failure.test.tsx` | 10 | PASS | 3,053ms |
+| `src/test/security-xss.test.tsx` | 8 | PASS | 3,542ms |
+| `src/test/integration.test.tsx` *(Flow E 갱신)* | 5 | PASS | 8,412ms |
+| **합계** | **85** | **ALL PASS** | **15.26s** |
+
+### 10.3 프로덕션 번들 최적화 비교 (`vite.config.ts` `manualChunks` 적용 전/후)
+
+| 구분 | 산출물 청크 | 원본 크기 | gzip 크기 | 비고 |
+| :--- | :--- | :---: | :---: | :--- |
+| **Before** (`manualChunks` 적용 전) | `dist/assets/index-Bzid1oL-.js` (단일 엔트리) | `752.21 kB` | `225.33 kB` | Vite 500 kB 청크 초과 경고 발생 |
+| **After** (`manualChunks` 적용 후) | `dist/assets/index-C0gr9G5H.js` (앱 엔트리) | **`205.55 kB`** | **`68.58 kB`** | **엔트리 번들 `-72.7%` 축소** |
+| **After** | `dist/assets/vendor-charts-C_cH48tV.js` | `385.19 kB` | `106.08 kB` | Recharts 분리 청크 (< 500 kB) |
+| **After** | `dist/assets/vendor-react-W1izUqcL.js` | `141.93 kB` | `45.47 kB` | React/ReactDOM 분리 청크 |
+| **After** | `dist/assets/vendor-icons-DwQk_Zpx.js` | `19.74 kB` | `4.02 kB` | Lucide 아이콘 분리 청크 |
+| **After** | `dist/assets/index-zJbF7DPo.css` / `dist/index.html` | `35.58 kB` / `0.78 kB` | `6.93 kB` / `0.48 kB` | **500 kB 초과 경고 0건** |
+
+### 10.4 PR #1 & PR #2 백로그 해소 현황
+
+- **PR #1 Minor 항목 전체 해소 완료**:
+  - 저장 실패 예외 처리 (`saveIncidents(): boolean`, 롤백·오류 배너) — 해소 및 검증 완료
+  - `ReportPage` 언마운트 시 `clearTimeout` 타이머 정리 — 해소 및 검증 완료
+  - `validateDiagnosisResult` 심층 스키마 검증(필수 배열, 열거형, 프로토타입 오염 키 제거, 내부 민감정보 차단, 손상 시 외곽 이력 보존) — 해소 및 검증 완료
+  - Vite `manualChunks` 번들 코드 스플리팅(500 kB 경고 0건 달성) — 해소 및 검증 완료
+- **PR #2 Minor 항목 전체 해소 완료**:
+  - 다운로드 성공 시 `URL.revokeObjectURL` `OBJECT_URL_REVOKE_DELAY_MS`(1,000ms) 지연 해제 및 오류 시 즉시 해제 — 해소 및 검증 완료
+  - `buildSafeReportFilename`과 `formatReportTimestamp` 간 로컬 달력 날짜(`YYYYMMDD`) 완전 일치 — 해소 및 검증 완료
+- **구현 결함 발견 여부**: **0건** (프로덕션 코드 수정 불필요).
+
+### 10.5 미검증 항목 (Unverified Items)
+
+1. **실제 브라우저 시각적·레이아웃 E2E 및 브라우저별 파일 다운로드 실측**: Chromium/Edge/Safari/Firefox 실제 브라우저 엔진에서의 390px 모바일 스택 카드·데스크톱 테이블 레이아웃, 및 Safari/Firefox 환경에서의 지연 Object URL(`1000ms`) 실파일 다운로드 동작은 jsdom 단위/통합 테스트로 대체되었으며 실브라우저 수동·자동 E2E는 미실행 상태입니다.
+2. **본 브랜치 원격 GitHub Actions CI 실행**: `feature/diagnosis-comparison` 브랜치의 원격 Push 및 GitHub Actions Node 20/24 매트릭스 CI 실행 결과는 Push 이후 최종 확인이 필요합니다.
+3. **Vercel 프로덕션 배포 검증**: 정적 빌드 산출물(`dist/`) 검증은 완료되었으나 실제 Vercel 배포 URL 환경에서의 라이브 접근·다운로드·라우팅 점검은 배포 이후 확인이 필요합니다.

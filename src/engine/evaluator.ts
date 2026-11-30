@@ -1488,9 +1488,6 @@ function computeSuggestedSeverity(
   }
 
   if (faultType === 'VPN_FAILURE') {
-    if (getAnswerValue(answerMap, 'vpn_base_internet') === 'no') {
-      return 'high';
-    }
     return 'high';
   }
 

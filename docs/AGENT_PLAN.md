@@ -519,23 +519,27 @@ flowchart TD
 
 ---
 
-## 10. PR #1 이후 후속 Feature 브랜치 백로그 (PR #1 코드 리뷰 기반)
+## 10. PR #1 / PR #2 이후 후속 Feature 브랜치 및 백로그 완료 현황
 
-> **기준 시점**: 베이스 버전(PR #1) 안정화 완료 이후  
-> 아래 항목은 베이스 버전 릴리스 차단 사유가 아닌(non-blocking) 후속 기능 및 코드 품질 개선 과제이며, 별도 Feature 브랜치에서 순차 구현합니다.
+> **기준 시점**: `feature/diagnosis-comparison` 최종 기능 개발 및 백로그 일괄 반영 완료
 
-### 10.1 계획된 후속 Feature 브랜치 (베이스 버전 미구현)
+### 10.1 계획된 Feature 브랜치 (전체 구현 완료)
 
-| 브랜치명 | 목표 기능 | 주요 범위 및 기술 보강 사항 |
-| :--- | :--- | :--- |
-| `feature/report-download` | **장애 보고서 파일 다운로드 (`.md` / `.txt`)** | 보고서 미리보기 화면에서 구조화된 Markdown(`.md`) 및 일반 텍스트(`.txt`) 포맷으로 안전한 클라이언트 사이드 파일 다운로드 제공 |
-| `feature/diagnosis-comparison` | **고급 진단 결과 비교 기능** | 복수 진단 세션/이력 간 원인 후보·신뢰도·근거 비교 UI 구현 및 `src/storage/sanitizer.ts` 내 `diagnosisResult` 내부 필드 심층 스키마 검증(`validateDiagnosisResult`) 보강 |
+| 브랜치명 | 목표 기능 | 상태 | 주요 구현 및 검증 내역 |
+| :--- | :--- | :---: | :--- |
+| `feature/report-download` | **장애 보고서 파일 다운로드 (`.md` / `.txt`)** | **완료 (PR #2 병합)** | UTF-8 BOM Blob 다운로드, 안전 파일명, 빈 보고서 차단, Object URL 해제, `ReportPage` 타이머 언마운트 정리 |
+| `feature/diagnosis-comparison` | **고급 진단 결과 비교 및 전체 백로그 해소** | **완료** | 10대 항목 좌우 비교 엔진(`src/engine/comparison.ts`)·UI(`ComparisonPage.tsx`), Stitch 7번 화면(`e7373fdb21ad4d1eba1eff646d88c70c`), `validateDiagnosisResult` 심층 스키마 검증, Object URL 지연 해제·로컬 날짜 통일, Recharts 번들 청크 분리 |
 
-### 10.2 PR #1 코드 리뷰 경미 개선 백로그 (Non-Blocking)
+### 10.2 PR #1 · PR #2 코드 리뷰 경미 개선 백로그 해결 현황
 
-| 대상 파일 | 개선 항목 | 기대 효과 |
-| :--- | :--- | :--- |
-| `src/engine/evaluator.ts` (`computeSuggestedSeverity`) | `VPN_FAILURE` 중복 분기 단순화 및 근거 미확정 케이스의 심각도 산출 로직 정교화 | 심각도 판정 가독성 향상 및 엣지 케이스 예측 가능성 개선 |
-| `src/features/report/ReportPage.tsx` | 클립보드 복사 피드백 상태용 `setTimeout` 타이머의 컴포넌트 언마운트 시 클린업(`useEffect` / `useRef`) 추가 | 빠른 화면 전환 시 메모리 누수 및 언마운트 후 상태 업데이트 방지 |
-| `src/components/ui.tsx` 외 공통 UI | `src/components/ui.tsx` 재수출 래퍼 정리 및 `getStatusTone` / `getSeverityTone` 공통 유틸 추출 | 상태·심각도 배지 톤 매핑 중복 제거 및 컴포넌트 export 구조 단순화 |
-| `vite.config.ts` | `recharts` 벤더 모듈을 `build.rollupOptions.output.manualChunks`로 분리 | 메인 앱 번들 크기 절감 및 브라우저 캐시 효율(번들 청크) 최적화 |
+| 대상 파일 | 개선 항목 | 상태 | 실제 반영 결과 |
+| :--- | :--- | :---: | :--- |
+| `src/engine/evaluator.ts` (`computeSuggestedSeverity`) | `VPN_FAILURE` 중복 분기 단순화 | **해결 완료** | 기존 진단 시맨틱을 유지하면서 중복 `if` 분기 제거 |
+| `src/features/report/ReportPage.tsx` | 복사·다운로드 타이머 언마운트 클린업 + 초기화 `useEffect` 중복 정리 | **해결 완료** | `copyTimerRef`·`downloadTimerRef` 정리(PR #2) 및 단일 `selectedIncidentId` 초기화 통합 |
+| `src/storage/sanitizer.ts` | `validateDiagnosisResult` 내부 필드 심층 검증 | **해결 완료** | `candidates`, `inputSummary`, 중첩 배열, 프로토타입 키, 자격증명 패턴 심층 검증 추가 |
+| `src/storage/reportDownload.ts` | Object URL 성공 경로 지연 해제 / 실패 즉시 해제 + 로컬 날짜 통일 | **해결 완료** | `OBJECT_URL_REVOKE_DELAY_MS = 1000` 지연 해제(오류 시 즉시 해제), `extractDateStamp` 로컬 날짜 통일 |
+| `src/components/toneHelpers.ts` & `src/components/index.ts` | `getStatusTone`/`getSeverityTone` 공통화 및 `ui.tsx` 래퍼 제거 | **해결 완료** | `toneHelpers.ts` 공통 추출(`DashboardPage`/`HistoryPage`/`ReportPage`/`ComparisonPage` 공유), `src/components/ui.tsx` 삭제 |
+| `vite.config.ts` | `recharts` 등 벤더 청크 분리 (`manualChunks`) | **해결 완료** | 메인 `index` 번들 `752.21 kB` → `205.55 kB` (`-72.7%`), Vite 500 kB 초과 경고 0건 달성 |
+
+### 10.3 잔여 백로그
+- 기능·코드 품질·성능 백로그 **잔여 0건** (실제 Safari/Firefox/모바일 실브라우저 다운로드 및 시각 E2E 검수만 배포 환경 수동 확인 항목으로 남김).

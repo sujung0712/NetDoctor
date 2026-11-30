@@ -5,6 +5,7 @@ import {
   BookOpen,
   ClipboardList,
   FileText,
+  GitCompareArrows,
   LayoutDashboard,
   Menu,
   PlusCircle,
@@ -42,6 +43,12 @@ const NAV_ITEMS: NavItem[] = [
     icon: Stethoscope,
   },
   {
+    id: 'comparison',
+    label: '진단 비교',
+    subtitle: '두 진단 기록 좌우 대조',
+    icon: GitCompareArrows,
+  },
+  {
     id: 'guide',
     label: '명령어 가이드',
     subtitle: 'Windows 진단 명령어 5종',
@@ -69,6 +76,10 @@ const PAGE_META: Record<NavRoute, { title: string; subtitle: string }> = {
   diagnosis: {
     title: '대화형 네트워크 장애 진단',
     subtitle: '답변에 따라 분기되는 규칙 기반 원인 추론 엔진',
+  },
+  comparison: {
+    title: '고급 진단 결과 비교',
+    subtitle: '진단 결과가 저장된 두 장애 기록의 원인·근거·처리 시간 좌우 대조',
   },
   guide: {
     title: 'Windows 네트워크 명령어 가이드',

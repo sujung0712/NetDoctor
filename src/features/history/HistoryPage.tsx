@@ -19,6 +19,8 @@ import {
   EmptyState,
   Modal,
   SearchInput,
+  getSeverityTone,
+  getStatusTone,
 } from '../../components';
 import {
   containsSensitiveCredential,
@@ -33,7 +35,6 @@ import {
   INCIDENT_STATUS_LABELS,
   INPUT_LIMITS,
   SEVERITY_LABELS,
-  type ComponentTone,
   type FaultType,
   type HistoryPageProps,
   type IncidentRecord,
@@ -100,30 +101,6 @@ function createFormStateFromRecord(record: IncidentRecord): IncidentFormState {
     symptomSummary: record.symptomSummary,
     actionNotes: record.actionNotes,
   };
-}
-
-function getStatusTone(status: IncidentStatus): ComponentTone {
-  switch (status) {
-    case 'resolved':
-      return 'success';
-    case 'in_progress':
-      return 'cyan';
-    case 'open':
-      return 'warning';
-  }
-}
-
-function getSeverityTone(severity: Severity): ComponentTone {
-  switch (severity) {
-    case 'critical':
-      return 'danger';
-    case 'high':
-      return 'warning';
-    case 'medium':
-      return 'cyan';
-    case 'low':
-      return 'neutral';
-  }
 }
 
 export function HistoryPage({

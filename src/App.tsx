@@ -1,5 +1,6 @@
 import { useCallback, useMemo, useState } from 'react';
 import { AppLayout } from './layouts/AppLayout';
+import { ComparisonPage } from './features/comparison';
 import { DashboardPage } from './features/dashboard';
 import { DiagnosisPage } from './features/diagnosis';
 import { GuidePage } from './features/guide';
@@ -112,6 +113,15 @@ export default function App() {
         <DiagnosisPage
           onSaveIncident={handleCreateIncident}
           onOpenCommandGuide={handleOpenCommandGuide}
+          onOpenHistory={() => setActiveRoute('history')}
+          onOpenReport={handleOpenReport}
+        />
+      )}
+
+      {activeRoute === 'comparison' && (
+        <ComparisonPage
+          incidents={incidents}
+          onStartDiagnosis={() => setActiveRoute('diagnosis')}
           onOpenHistory={() => setActiveRoute('history')}
           onOpenReport={handleOpenReport}
         />

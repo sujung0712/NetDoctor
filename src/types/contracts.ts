@@ -6,7 +6,13 @@ import type {
   IncidentUpdateInput,
 } from './incident';
 
-export type NavRoute = 'dashboard' | 'diagnosis' | 'guide' | 'history' | 'report';
+export type NavRoute =
+  | 'dashboard'
+  | 'diagnosis'
+  | 'comparison'
+  | 'guide'
+  | 'history'
+  | 'report';
 
 export const INPUT_LIMITS = {
   TITLE_MAX: 120,
@@ -113,4 +119,11 @@ export interface ReportPageProps {
   incidents: IncidentRecord[];
   initialIncidentId?: string;
   onOpenHistory: () => void;
+}
+
+export interface ComparisonPageProps {
+  incidents: IncidentRecord[];
+  onStartDiagnosis: () => void;
+  onOpenHistory: () => void;
+  onOpenReport: (incidentId: string) => void;
 }

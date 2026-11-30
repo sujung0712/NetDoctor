@@ -10,22 +10,23 @@
 
 1. **1단계 — Multi-Agent 개발 전략 수립 및 초기 문서 작성**: 최초 Stitch MCP `list_projects` 조회 시 기존 `NetDoctor` 프로젝트가 존재하지 않아 기준 문서(`README.md`, `DESIGN.md`, `docs/DIAGNOSTIC_RULES.md`, `docs/AGENT_PLAN.md`)를 선행 작성함.
 2. **2단계 — NetDoctor 기본 웹앱 구현 및 QA 검증 (`develop` 브랜치)**: Orchestrator + Agent A / B / C 병렬 개발 및 QA Agent 47개 테스트(`test`, `lint`, `tsc`, `build`) 통과 완료.
-3. **3단계 — Stitch 디자인 보완 및 정합성 검증 (본 단계)**: 14주차 평가 기준(Stitch UI/UX 15점) 충족을 위해 **기본 웹앱 구현 이후** 실제 Stitch MCP로 `NetDoctor` 신규 프로젝트(`4784524362639964908`)를 생성하고, 실제 구현된 React 화면 및 `DESIGN.md`를 기준으로 통일된 디자인 시스템(`Obsidian Telemetry`) 하에 6개 핵심 화면을 생성·검증함. 이후 Stitch 디자인과 React 구현 화면 간 차이를 비교하여 CSS 토큰 및 모바일(390px) 상단 헤더를 보완하고 테스트·빌드 회귀 검증을 완료함.
+3. **3단계 — Stitch 디자인 보완 및 정합성 검증 (PR #1)**: 14주차 평가 기준(Stitch UI/UX 15점) 충족을 위해 기본 웹앱 구현 이후 실제 Stitch MCP로 `NetDoctor` 신규 프로젝트(`4784524362639964908`)를 생성하고, 통일된 디자인 시스템(`Obsidian Telemetry`) 하에 6개 핵심 화면을 생성·검증함.
+4. **4단계 — 보고서 다운로드(`feature/report-download`, PR #2) 및 고급 진단 결과 비교(`feature/diagnosis-comparison`) 완료**: 기존 6개 Stitch 화면을 보존한 채 7번 화면 **진단 결과 비교**(`e7373fdb21ad4d1eba1eff646d88c70c`)를 Stitch 프로젝트에 추가하고, React 구현(`ComparisonPage.tsx`, 사이드바 `진단 비교` 메뉴, 공통 `toneHelpers.ts`, Recharts 청크 분리)을 완료함.
 
 > 기존 Stitch 프로젝트(`Travel-Planner-MVP`: `15535182799094676996`, `대학생 학습관리 웹앱`: `6562865603819829757`)는 일절 수정하지 않았습니다.
 
 ---
 
-## 2. Stitch MCP 프로젝트 및 6개 화면 목록 (실제 조회 검증)
+## 2. Stitch MCP 프로젝트 및 7개 화면 목록 (실제 조회 검증)
 
 - **Stitch Project Resource**: `projects/4784524362639964908`
 - **Stitch Project ID**: `4784524362639964908`
 - **Project Title**: `NetDoctor` (`PROJECT_DESIGN`, `DESKTOP`, `PRIVATE`)
 - **Design System Asset ID**: `assets/49c70fc97e7d4e3f91513c24cb22c92e` (`Obsidian Telemetry`)
 - **검증 방법 및 사실 기록**:
-  - `stitch.update_project`로 6개 `SCREEN_INSTANCE`와 1개 `DESIGN_SYSTEM_INSTANCE`를 사용자 흐름 순서(2행 × 3열, 각 1440px 기준)로 캔버스 배치함.
-  - `stitch.get_project` 결과: **6개 `SCREEN_INSTANCE` 전체 등록 확인 완료**.
-  - `stitch.list_screens` 호출 결과: Stitch MCP `list_screens` 응답 상한(페이지 파라미터 미제공, 최대 5건 반환)으로 1~5번 화면 5건 반환 확인, 6번 화면(`3b5a13204f0440ee96cca87bbda6b00b`)은 `stitch.get_screen` 및 `stitch.get_project.screenInstances`로 존재·완성 상태 교차 검증 완료.
+  - `stitch.update_project`로 기존 6개 화면을 보존한 채 7번 화면(`진단 결과 비교`)을 포함한 **총 7개 `SCREEN_INSTANCE`**와 1개 `DESIGN_SYSTEM_INSTANCE`를 사용자 흐름 순서로 캔버스 배치함.
+  - `stitch.get_project` 결과: **7개 `SCREEN_INSTANCE` 전체 등록 확인 완료**.
+  - `stitch.list_screens`는 API 5건 상한으로 상위 5건을 반환하며, 6번(`3b5a13204f0440ee96cca87bbda6b00b`)·7번(`e7373fdb21ad4d1eba1eff646d88c70c`) 화면은 `stitch.get_screen` 및 `stitch.get_project.screenInstances`로 존재·완성 상태 교차 검증 완료.
 
 | # | 화면명 | Stitch Screen ID | Resource Name | 해상도(생성) / 캔버스 배치 | 대응 React 화면 |
 | :-: | :--- | :--- | :--- | :--- | :--- |
@@ -35,6 +36,7 @@
 | 4 | **Windows 명령어 라이브러리** | `6501325405964537b53caa36c695b64f` | `projects/4784524362639964908/screens/6501325405964537b53caa36c695b64f` | `2560×3820` / `(x:0, y:2150)` | `src/features/guide/GuidePage.tsx` |
 | 5 | **장애 이력 관리** | `fe8a9c3721f44d0383485fd9bce8675e` | `projects/4784524362639964908/screens/fe8a9c3721f44d0383485fd9bce8675e` | `2560×3650` / `(x:1600, y:2150)` | `src/features/history/HistoryPage.tsx` |
 | 6 | **장애 처리 보고서** | `3b5a13204f0440ee96cca87bbda6b00b` | `projects/4784524362639964908/screens/3b5a13204f0440ee96cca87bbda6b00b` | `2560×3292` / `(x:3200, y:2150)` | `src/features/report/ReportPage.tsx` |
+| 7 | **진단 결과 비교** | `e7373fdb21ad4d1eba1eff646d88c70c` | `projects/4784524362639964908/screens/e7373fdb21ad4d1eba1eff646d88c70c` | `2560×5122` / `(x:4800, y:0)` | `src/features/comparison/ComparisonPage.tsx` |
 
 ---
 
@@ -80,6 +82,7 @@
 ```mermaid
 flowchart LR
     S1["1. 장애 분석 대시보드\n(73743a15)"] -->|"신규 진단 시작 CTA"| S2["2. 네트워크 장애 진단 마법사\n(7ff6d2a2)"]
+    S1 -->|"사이드바 진단 비교"| S7["7. 진단 결과 비교\n(e7373fdb)"]
     S1 -->|"전체 이력 보기 / 사이드바"| S5["5. 장애 이력 관리\n(fe8a9c37)"]
     S1 -->|"최근 이력 항목 클릭"| S6["6. 장애 처리 보고서\n(3b5a1320)"]
     S2 -->|"질문 완료 / 결과 분석"| S3["3. 진단 결과 및 해결 가이드\n(1c422b93)"]
@@ -88,13 +91,16 @@ flowchart LR
     S3 -->|"마지막 질문 수정"| S2
     S3 -->|"이력 저장 후 이력 보기"| S5
     S3 -->|"이력 저장 후 보고서 보기"| S6
+    S7 -->|"기록 부족 시 신규 진단"| S2
+    S7 -->|"장애 이력 관리 이동"| S5
+    S7 -->|"비교 대상 보고서 보기"| S6
     S5 -->|"신규 진단 시작"| S2
     S5 -->|"보고서 보기"| S6
     S6 -->|"장애 이력으로 이동"| S5
 ```
 
 ### 4.3 글로벌 내비게이션 (전 화면 공통)
-- 데스크톱 좌측 사이드바 및 모바일 드로어에서 5개 최상위 경로(`대시보드`, `장애 진단`, `명령어 가이드`, `장애 이력`, `장애 보고서`)와 `신규 진단 시작` CTA로 언제든 즉시 이동할 수 있습니다.
+- 데스크톱 좌측 사이드바 및 모바일 드로어에서 6개 최상위 경로(`대시보드`, `장애 진단`, `진단 비교`, `명령어 가이드`, `장애 이력`, `장애 보고서`)와 `신규 진단 시작` CTA로 언제든 즉시 이동할 수 있습니다.
 
 ---
 
@@ -105,7 +111,7 @@ flowchart LR
 | **컬러·다크 네이비/시안 테마** | `#0B1220`, `#070D1A`, `#111B2E`, `#1E293B`, `#06B6D4`, `#22D3EE` | 동일 팔레트 적용 | `src/styles/tokens.css`에 `--nd-border-structural: #1e293b`, `--nd-cyan-glow`, `--nd-danger-glow` 토큰 추가 동기화 |
 | **모바일 390px 화면 헤더** | 모바일 단일 컬럼에서 현재 화면 맥락 표시 | 기존 `AppLayout`의 상단 제목 바가 `hidden lg:flex`로 모바일에서 숨겨져 있었음 | `src/layouts/AppLayout.tsx` 상단 제목/부제 바를 모바일(390px)에서도 깔끔하게 표시되도록 반응형 보완 |
 | **실시간 미측정 수치 / 사내 주소** | AI 생성 목업 일부에 예시용 `RTT 14ms`, `corp.local`, `10.0.0.10` 텍스트 포함 | **보안·정확성 원칙에 따라 전면 배제** (`example.com`, `192.0.2.1`, `8.8.8.8`, `127.0.0.1` 사용, 미측정 수치 미표시) | **의도적 유지 (보안 우선)**: React 구현이 프로젝트 보안 요구사항을 엄격히 준수하도록 유지 |
-| **보고서 파일 다운로드 / 진단 비교** | 로드맵 배너만 표시, 다운로드 버튼 배제 | 동일하게 기본 버전에서 배제 (`feature/report-download`, `feature/diagnosis-comparison` 예정) | **완전 일치** |
+| **보고서 파일 다운로드 / 진단 비교** | 6번 보고서 + 7번 진단 결과 비교 화면 반영 | `.md`/`.txt` 다운로드(`feature/report-download`) 및 10대 항목 진단 비교(`feature/diagnosis-comparison`) 전 기능 구현 완료 | **완전 일치 (보안상 미측정 수치·비교 요약 내보내기 과잉 요소는 의도적 배제)** |
 
 ---
 

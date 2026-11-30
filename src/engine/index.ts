@@ -9,3 +9,10 @@ export {
 
 export { evaluateDiagnosis } from './evaluator';
 export type { EvaluateDiagnosisInput } from './evaluator';
+
+export {
+  compareDiagnoses,
+  getComparableIncidents,
+  hasUsableDiagnosisResult,
+  validateComparisonSelection,
+} from './comparison';
